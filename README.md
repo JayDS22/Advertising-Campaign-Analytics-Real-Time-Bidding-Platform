@@ -58,11 +58,13 @@ Atlas RTB implements a classic **Lambda Architecture**. A low-latency *speed lay
 
 ### Speed layer (real-time, < 100ms)
 
-```
-SSP / Ad Exchange  -->  RTB Engine  -->  Kafka  -->  Spark Streaming  -->  Redis FS
-  (1M+/sec)             (P99 <50ms)      (3x repl)    (windowed agg)       (online features)
-                                                          |
-                                                          +-->  Live KPIs, pacing alerts
+```mermaid
+flowchart LR
+    ssp["SSP / Ad Exchange<br/>1M+ per sec"] --> rtb["RTB Engine<br/>P99 under 50ms"]
+    rtb --> kafka["Kafka<br/>3x replication"]
+    kafka --> spark["Spark Streaming<br/>windowed aggregation"]
+    spark --> redis["Redis FS<br/>online features"]
+    spark --> kpi["Live KPIs<br/>pacing alerts"]
 ```
 
 - **RTB engine** scores eligible (campaign, creative) pairs with collaborative filtering, ranks by expected value `pCTR * bid_price`, applies budget pacing, and returns an OpenRTB-2.5 bid response with a win-probability estimate.
@@ -72,10 +74,12 @@ SSP / Ad Exchange  -->  RTB Engine  -->  Kafka  -->  Spark Streaming  -->  Redis
 
 ### Batch layer (analytical, accurate)
 
-```
-S3 Data Lake  -->  Airflow  -->  DBT  -->  Redshift  -->  Power BI
-(Parquet/Snappy,   (200+ DAGs,    (500+      (32 facts,    (advertiser
- Hive partitioned)  99.9% SLA)     models)   128 dims)      reporting)
+```mermaid
+flowchart LR
+    s3["S3 Data Lake<br/>Parquet / Snappy<br/>Hive partitioned"] --> af["Airflow<br/>200+ DAGs<br/>99.9% SLA"]
+    af --> dbt["DBT<br/>500+ models"]
+    dbt --> rs["Redshift<br/>32 facts, 128 dims"]
+    rs --> pbi["Power BI<br/>advertiser reporting"]
 ```
 
 - **S3 lake** stores raw events as Snappy-compressed Parquet, partitioned `dt/hour/campaign_id`. Roughly 62% storage cost reduction vs. JSON gzip.
